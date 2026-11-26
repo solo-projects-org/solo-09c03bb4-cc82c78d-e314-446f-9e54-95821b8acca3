@@ -6,3 +6,11 @@ __pycache__
 tests
 examples
 *.md
+requirements-dev.txt
+
+# 本地抽查库/数据卷
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data

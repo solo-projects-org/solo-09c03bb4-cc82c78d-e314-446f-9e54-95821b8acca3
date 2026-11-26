@@ -1,0 +1,42 @@
+{
+  "shift": "demo-2026-11-26",
+  "seed": 20261126,
+  "quotas": {
+    "always_removed": 1,
+    "optional_removed": 2,
+    "always_kept": 2
+  },
+  "request": {
+    "halls": ["A", "B"],
+    "initial": {"A": 1, "B": 2},
+    "doors": [
+      {"name": "D1", "connects": ["OUT", "A"]},
+      {"name": "D2", "connects": ["OUT", "B"]}
+    ],
+    "records": [
+      {"id": "a1", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a2", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a3", "door": "D1", "from": "OUT", "to": "A"},
+      {"id": "a4", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a5", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a6", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a7", "door": "D1", "from": "OUT", "to": "A"},
+      {"id": "a8", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "b1", "door": "D2", "from": "B", "to": "OUT"},
+      {"id": "b2", "door": "D2", "from": "B", "to": "OUT"},
+      {"id": "b3", "door": "D2", "from": "B", "to": "OUT"},
+      {"id": "b4", "door": "D2", "from": "OUT", "to": "B"},
+      {"id": "b5", "door": "D2", "from": "B", "to": "OUT"},
+      {"id": "b6", "door": "D2", "from": "B", "to": "OUT"}
+    ],
+    "headcounts": [
+      {"after_record": 2, "hall": "A", "count": 0},
+      {"after_record": 4, "hall": "A", "count": 0},
+      {"after_record": 6, "hall": "A", "count": 0},
+      {"after_record": 8, "hall": "A", "count": 0},
+      {"after_record": 11, "hall": "B", "count": 0},
+      {"after_record": 13, "hall": "B", "count": 0},
+      {"after_record": 14, "hall": "B", "count": 0}
+    ]
+  }
+}

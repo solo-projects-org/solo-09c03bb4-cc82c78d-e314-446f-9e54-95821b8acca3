@@ -1,72 +1,35 @@
-"""门禁流水最小剔除 API。
+"""门禁流水最小剔除 + 抽查估计 API。
 
 启动：uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Any, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from . import store
+from .audit import AuditError
+from .audit_api import build_router, maybe_persist_solve
+from .schemas import Door, Headcount, SolveRequest, SwipeRecord  # re-export 兼容
 from .solver import ProblemError, solve
 
 app = FastAPI(
-    title="展馆门禁流水核对 API",
-    version="1.0.0",
+    title="展馆门禁流水核对 + 抽查误刷率估计 API",
+    version="1.1.0",
     description=(
         "给定各厅起始人数、各门连接位置、按序刷卡记录与人工点数，"
-        "计算最少须剔除的刷卡记录，并区分必剔与可选剔除记录。"
+        "计算最少须剔除的刷卡记录，并区分必剔与可选剔除记录；"
+        "进一步按班次在 SQLite 保存底稿、分组抽样、按名单版本回填核查结论，"
+        "给出每扇门的加权误刷率估计与上下限。"
     ),
 )
 
-
-# ---------- 请求模型 ----------
-class Door(BaseModel):
-    name: str = Field(..., description="门的名称/编号")
-    connects: Annotated[list[str], Field(min_length=2, max_length=2)] = Field(
-        ..., description="门连接的两处位置，展厅名或室外 OUT"
-    )
-
-
-class SwipeRecord(BaseModel):
-    id: Optional[Any] = Field(
-        default=None, description="原记录号；缺省时按输入次序用 1..n"
-    )
-    door: str
-    from_: str = Field(..., alias="from", description="出发点（展厅名或 OUT）")
-    to: str = Field(..., description="到达点（展厅名或 OUT）")
-
-    model_config = {"populate_by_name": True}
-
-
-class Headcount(BaseModel):
-    after_record: int = Field(
-        ..., ge=0, description="在第几笔刷卡之后清点（0 表示开门前的初始清点）"
-    )
-    hall: str
-    count: int = Field(..., ge=0, description="清点到的人数")
-
-
-class SolveRequest(BaseModel):
-    halls: Annotated[list[str], Field(min_length=1, max_length=3)]
-    initial: dict[str, int] = Field(
-        default_factory=dict, description="各厅起始人数，缺省为 0"
-    )
-    doors: list[Door]
-    records: Annotated[list[SwipeRecord], Field(max_length=40)]
-    headcounts: list[Headcount] = Field(default_factory=list)
-
-    @field_validator("halls")
-    @classmethod
-    def _unique_halls(cls, v: list[str]) -> list[str]:
-        if len(set(v)) != len(v):
-            raise ValueError("展厅名称不可重复")
-        if "OUT" in v:
-            raise ValueError("OUT 为保留名称，不能用作展厅名")
-        return v
+# 启动即建表（AUDIT_DB_PATH 可覆盖 SQLite 文件位置）
+store.init_db()
 
 
 # ---------- 响应模型 ----------
@@ -110,11 +73,32 @@ class SolveResponse(BaseModel):
         None, description="不可行时：该失败边界上全部未能同时对上的点数"
     )
     message: Optional[str] = None
+    audit: Optional[dict[str, Any]] = Field(
+        None, description="POST /solve 携带 shift/seed/quotas 时返回的抽查 bundle"
+    )
 
 
 @app.exception_handler(ProblemError)
 async def _problem_error_handler(_: Request, exc: ProblemError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(AuditError)
+async def _audit_error_handler(_: Request, exc: AuditError) -> JSONResponse:
+    content: dict[str, Any] = {"detail": exc.message}
+    if exc.extra:
+        content.update(exc.extra)
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(store.NotFound)
+async def _not_found_handler(_: Request, exc: store.NotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(store.StoreConflict)
+async def _conflict_handler(_: Request, exc: store.StoreConflict) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.get("/health")
@@ -123,6 +107,32 @@ def health() -> dict:
 
 
 @app.post("/solve", response_model=SolveResponse)
-def solve_endpoint(req: SolveRequest) -> dict:
+async def solve_endpoint(req: SolveRequest, request: Request) -> dict:
     payload = req.model_dump(by_alias=True)
-    return solve(payload)
+    result = solve(payload)
+    # 兼容“直接向 /solve 传 shift+seed+quotas”的用法：顺带落库抽样
+    try:
+        raw = await request.json()
+    except Exception:
+        raw = {}
+    audit_bundle = maybe_persist_solve(raw, payload, result)
+    if audit_bundle is not None:
+        result["audit"] = audit_bundle
+    return result
+
+
+# ---------- 抽查路由 ----------
+# 主路径 /shifts 进入 OpenAPI 文档；其余前缀是兼容别名，功能完全一致但不在
+# /docs 中重复展示（include_in_schema=False 仅隐藏文档，不影响路由）。
+app.include_router(build_router("/shifts"))
+
+for _alias_prefix in (
+    "/audit/shifts",
+    "/audits",
+    "/spot-checks",
+    "/reviews",
+    "/audit",
+    "/api/shifts",
+    "/api/v1/shifts",
+):
+    app.include_router(build_router(_alias_prefix), include_in_schema=False)

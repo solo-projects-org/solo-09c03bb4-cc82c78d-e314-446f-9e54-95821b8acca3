@@ -1,0 +1,5 @@
+{
+  "record_id": "a6",
+  "passed": true,
+  "note": "与此前 a6=false_swipe 的结论相反，应当被 409 退回"
+}

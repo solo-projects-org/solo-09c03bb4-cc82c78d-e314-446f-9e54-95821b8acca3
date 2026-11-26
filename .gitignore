@@ -2,3 +2,12 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+.venv
+
+# SQLite 抽查库与本地数据卷
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data/
+audit-data/

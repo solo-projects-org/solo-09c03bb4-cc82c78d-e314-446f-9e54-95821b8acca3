@@ -1,0 +1,14 @@
+{
+  "request": {
+    "halls": ["A"],
+    "initial": {"A": 1},
+    "doors": [{"name": "D1", "connects": ["OUT", "A"]}],
+    "records": [
+      {"id": "a1", "door": "D1", "from": "A", "to": "OUT"},
+      {"id": "a2", "door": "D1", "from": "A", "to": "OUT"}
+    ],
+    "headcounts": [
+      {"after_record": 2, "hall": "A", "count": 99}
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "backfills": [
+    {"record_id": "a6", "door": "D1", "passed": false},
+    {"record_id": "b6", "door": "D2", "passed": false},
+    {"record_id": "b4", "door": "D2", "passed": true},
+    {"record_id": "a1", "door": "D1", "passed": true}
+  ]
+}
