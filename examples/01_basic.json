@@ -1,0 +1,18 @@
+{
+  "halls": ["A", "B"],
+  "initial": {"A": 2, "B": 1},
+  "doors": [
+    {"name": "D1", "connects": ["A", "B"]},
+    {"name": "D2", "connects": ["OUT", "A"]}
+  ],
+  "records": [
+    {"id": "r1", "door": "D1", "from": "A", "to": "B"},
+    {"id": "r2", "door": "D2", "from": "OUT", "to": "A"},
+    {"id": "r3", "door": "D2", "from": "A", "to": "OUT"}
+  ],
+  "headcounts": [
+    {"after_record": 1, "hall": "A", "count": 1},
+    {"after_record": 3, "hall": "A", "count": 1},
+    {"after_record": 3, "hall": "B", "count": 2}
+  ]
+}
